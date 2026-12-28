@@ -1,0 +1,55 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://maps/greybox_test/test_arena.gd" id="1_arena"]
+[ext_resource type="PackedScene" path="res://entities/player/player.tscn" id="2_player"]
+[ext_resource type="PackedScene" path="res://ui/hud/match_hud.tscn" id="3_hud"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_anime"]
+sky_top_color = Color(0.16, 0.48, 0.94, 1)
+sky_horizon_color = Color(0.76, 0.88, 1, 1)
+ground_bottom_color = Color(0.32, 0.36, 0.50, 1)
+ground_horizon_color = Color(0.72, 0.80, 0.94, 1)
+sun_angle_max = 18.0
+sun_curve = 0.08
+
+[sub_resource type="Sky" id="Sky_anime"]
+sky_material = SubResource("ProceduralSkyMaterial_anime")
+
+[sub_resource type="Environment" id="Environment_anime"]
+background_mode = 2
+sky = SubResource("Sky_anime")
+ambient_light_source = 3
+ambient_light_color = Color(0.68, 0.74, 0.90, 1)
+ambient_light_energy = 0.48
+tonemap_mode = 4
+tonemap_exposure = 1.0
+glow_enabled = true
+glow_intensity = 0.55
+glow_hdr_threshold = 1.15
+glow_blend_mode = 1
+adjustment_enabled = true
+adjustment_contrast = 1.05
+adjustment_saturation = 1.12
+
+[node name="TestArena" type="Node3D"]
+script = ExtResource("1_arena")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_anime")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.848048, -0.34202, 0.404688, 0, 0.763796, 0.645458, -0.529919, -0.547379, 0.647736, 0, 22, 0)
+light_color = Color(1, 0.97, 0.91, 1)
+light_energy = 1.35
+shadow_enabled = true
+shadow_blur = 0.35
+directional_shadow_mode = 2
+
+[node name="Geometry" type="Node3D" parent="."]
+
+[node name="Bots" type="Node3D" parent="."]
+
+[node name="Player" parent="." instance=ExtResource("2_player")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 13)
+
+[node name="MatchHUD" parent="." instance=ExtResource("3_hud")]

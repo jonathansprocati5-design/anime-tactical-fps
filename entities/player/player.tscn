@@ -1,0 +1,98 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://entities/player/player.gd" id="1_player"]
+[ext_resource type="Script" path="res://entities/player/movement_controller.gd" id="2_move"]
+[ext_resource type="Script" path="res://entities/player/weapon_manager.gd" id="3_wm"]
+[ext_resource type="Script" path="res://entities/player/health_component.gd" id="4_hp"]
+[ext_resource type="Script" path="res://entities/player/hitbox_zone.gd" id="5_hb"]
+[ext_resource type="Script" path="res://weapons/viewmodel/viewmodel_rig.gd" id="6_vm"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_move"]
+size = Vector3(0.8, 1.8, 0.8)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_ceil"]
+size = Vector3(0.74, 0.42, 0.74)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_phit"]
+size = Vector3(0.66, 1.72, 0.66)
+
+[node name="Player" type="CharacterBody3D"]
+collision_layer = 2
+collision_mask = 5
+floor_snap_length = 0.25
+script = ExtResource("1_player")
+
+[node name="MoveCollider" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+shape = SubResource("BoxShape3D_move")
+
+[node name="CeilingCheck" type="ShapeCast3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.35, 0)
+shape = SubResource("BoxShape3D_ceil")
+target_position = Vector3(0, 0.28, 0)
+collision_mask = 1
+
+[node name="MovementController" type="Node" parent="."]
+script = ExtResource("2_move")
+
+[node name="WeaponManager" type="Node" parent="."]
+script = ExtResource("3_wm")
+
+[node name="HealthComponent" type="Node" parent="."]
+script = ExtResource("4_hp")
+
+[node name="PlayerHitboxArea" type="Area3D" parent="."]
+collision_layer = 8
+collision_mask = 0
+monitoring = false
+script = ExtResource("5_hb")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="PlayerHitboxArea"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+shape = SubResource("BoxShape3D_phit")
+
+[node name="HeadPivot" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.62, 0)
+
+[node name="CameraPitchPivot" type="Node3D" parent="HeadPivot"]
+
+[node name="RecoilPivot" type="Node3D" parent="HeadPivot/CameraPitchPivot"]
+
+[node name="MainCamera3D" type="Camera3D" parent="HeadPivot/CameraPitchPivot/RecoilPivot"]
+cull_mask = 1048573
+current = true
+fov = 74.0
+near = 0.05
+far = 260.0
+
+[node name="AudioListener3D" type="AudioListener3D" parent="HeadPivot/CameraPitchPivot/RecoilPivot"]
+current = true
+
+[node name="ViewmodelLayer" type="CanvasLayer" parent="."]
+layer = 0
+
+[node name="ViewmodelContainer" type="SubViewportContainer" parent="ViewmodelLayer"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+stretch = true
+
+[node name="ViewmodelViewport" type="SubViewport" parent="ViewmodelLayer/ViewmodelContainer"]
+transparent_bg = true
+handle_input_locally = false
+msaa_3d = 2
+size = Vector2i(1280, 720)
+render_target_update_mode = 4
+
+[node name="ViewmodelCamera3D" type="Camera3D" parent="ViewmodelLayer/ViewmodelContainer/ViewmodelViewport"]
+cull_mask = 2
+current = true
+fov = 58.0
+near = 0.01
+far = 5.0
+
+[node name="ViewmodelRig" type="Node3D" parent="ViewmodelLayer/ViewmodelContainer/ViewmodelViewport/ViewmodelCamera3D"]
+script = ExtResource("6_vm")
