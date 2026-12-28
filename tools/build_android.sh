@@ -91,6 +91,21 @@ export/android/debug_keystore_pass = "android"
 export/android/java_sdk_path = "$JAVA_HOME"
 export/android/android_sdk_path = "$ANDROID_SDK"
 EOF
+else
+  # Garante que os caminhos Android/Java existam caso o arquivo tenha sido criado previamente pelo --import
+  if ! grep -q '^export/android/android_sdk_path' "$EDITOR_CFG"; then
+    awk -v ks="$DEBUG_KS" -v java="$JAVA_HOME" -v sdk="$ANDROID_SDK" '
+      /^\[resource\]$/ {
+        print
+        print "export/android/debug_keystore = \"" ks "\""
+        print "export/android/debug_keystore_pass = \"android\""
+        print "export/android/java_sdk_path = \"" java "\""
+        print "export/android/android_sdk_path = \"" sdk "\""
+        next
+      }
+      { print }
+    ' "$EDITOR_CFG" > "${EDITOR_CFG}.tmp" && mv "${EDITOR_CFG}.tmp" "$EDITOR_CFG"
+  fi
 fi
 
 echo "[4/5] Importando projeto (incluindo texturas ETC2/ASTC)..."
@@ -109,6 +124,9 @@ if [[ "$MODE" == "release" ]]; then
   export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$ANDROID_RELEASE_KEYSTORE_PASS"
   "$GODOT_BIN" --headless --path "$PROJECT_DIR" --export-release "Android" "$OUT_APK"
 else
+  export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$DEBUG_KS"
+  export GODOT_ANDROID_KEYSTORE_DEBUG_USER="androiddebugkey"
+  export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD="android"
   "$GODOT_BIN" --headless --path "$PROJECT_DIR" --export-debug "Android" "$OUT_APK"
 fi
 
