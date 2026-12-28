@@ -6,6 +6,11 @@ extends CharacterBody3D
 @export var mouse_sensitivity: float = 0.0022
 @export var base_fov: float = 74.0
 
+var is_mobile_mode: bool = OS.has_feature("mobile") or DisplayServer.is_touchscreen_available()
+var mobile_move_vec: Vector2 = Vector2.ZERO
+var mobile_fire_held: bool = false
+var mobile_crouch_toggled: bool = false
+
 var yaw_rad: float = 0.0
 var pitch_rad: float = 0.0
 var spawn_position: Vector3 = Vector3(0.0, 0.1, 13.0)
@@ -25,6 +30,7 @@ var _mouse_captured: bool = true
 @onready var pitch_pivot: Node3D = $HeadPivot/CameraPitchPivot
 @onready var recoil_pivot: Node3D = $HeadPivot/CameraPitchPivot/RecoilPivot
 @onready var main_camera: Camera3D = $HeadPivot/CameraPitchPivot/RecoilPivot/MainCamera3D
+@onready var viewmodel_viewport: SubViewport = $ViewmodelLayer/ViewmodelContainer/ViewmodelViewport
 @onready var viewmodel_camera: Camera3D = $ViewmodelLayer/ViewmodelContainer/ViewmodelViewport/ViewmodelCamera3D
 @onready var viewmodel_rig: ViewmodelRig = $ViewmodelLayer/ViewmodelContainer/ViewmodelViewport/ViewmodelCamera3D/ViewmodelRig
 
@@ -44,35 +50,80 @@ func _ready() -> void:
 	viewmodel_camera.cull_mask = 2  # Apenas Layer 2
 	viewmodel_camera.fov = 58.0
 
-	if DisplayServer.get_name() != "headless":
+	if OS.has_feature("mobile") and viewmodel_viewport != null:
+		viewmodel_viewport.msaa_3d = Viewport.MSAA_2X
+
+	if DisplayServer.get_name() != "headless" and not is_mobile_mode:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		_mouse_captured = true
+	else:
+		_mouse_captured = false
 
 	EventBus.player_health_changed.emit(health.hp, health.armor)
+	EventBus.mobile_controls_toggled.emit(is_mobile_mode)
+
+
+func set_mobile_mode(enabled: bool) -> void:
+	if is_mobile_mode == enabled:
+		return
+	is_mobile_mode = enabled
+	mobile_move_vec = Vector2.ZERO
+	mobile_fire_held = false
+	mobile_crouch_toggled = false
+	if DisplayServer.get_name() != "headless":
+		if is_mobile_mode:
+			_mouse_captured = false
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		else:
+			_mouse_captured = true
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	EventBus.mobile_controls_toggled.emit(is_mobile_mode)
+
+
+func add_look_delta(delta_px: Vector2, sens_mult: float = 1.65) -> void:
+	var sens := mouse_sensitivity * sens_mult * (0.42 if weapon_manager.is_scoped else 1.0)
+	yaw_rad -= delta_px.x * sens
+	pitch_rad = clampf(pitch_rad - delta_px.y * sens, deg_to_rad(-89.0), deg_to_rad(89.0))
+	if viewmodel_rig != null:
+		viewmodel_rig.add_sway(delta_px)
+
+
+func queue_jump() -> void:
+	_jump_queued = true
+
+
+func queue_fire() -> void:
+	_fire_queued = true
+
+
+func queue_alt_fire() -> void:
+	_alt_fire_queued = true
+
+
+func toggle_mobile_crouch() -> void:
+	mobile_crouch_toggled = not mobile_crouch_toggled
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion and _mouse_captured:
-		var mm := event as InputEventMouseMotion
-		var sens := mouse_sensitivity * (0.42 if weapon_manager.is_scoped else 1.0)
-		yaw_rad -= mm.relative.x * sens
-		pitch_rad = clampf(pitch_rad - mm.relative.y * sens, deg_to_rad(-89.0), deg_to_rad(89.0))
-		if viewmodel_rig != null:
-			viewmodel_rig.add_sway(mm.relative)
+	if event is InputEventMouseMotion and _mouse_captured and not is_mobile_mode:
+		add_look_delta((event as InputEventMouseMotion).relative, 1.0)
 
-	if event.is_action_pressed("toggle_mouse"):
+	if event.is_action_pressed("toggle_mobile_controls"):
+		set_mobile_mode(not is_mobile_mode)
+
+	if event.is_action_pressed("toggle_mouse") and not is_mobile_mode:
 		_mouse_captured = not _mouse_captured
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if _mouse_captured else Input.MOUSE_MODE_VISIBLE
 
-	if event is InputEventMouseButton and event.pressed and not _mouse_captured and DisplayServer.get_name() != "headless":
+	if event is InputEventMouseButton and event.pressed and not _mouse_captured and not is_mobile_mode and DisplayServer.get_name() != "headless":
 		_mouse_captured = true
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 	if event.is_action_pressed("jump"):
 		_jump_queued = true
-	if event.is_action_pressed("fire"):
+	if event.is_action_pressed("fire") and not is_mobile_mode:
 		_fire_queued = true
-	if event.is_action_pressed("alt_fire"):
+	if event.is_action_pressed("alt_fire") and not is_mobile_mode:
 		_alt_fire_queued = true
 	if event.is_action_pressed("reload"):
 		weapon_manager.start_reload()
@@ -110,9 +161,16 @@ func _physics_process(delta: float) -> void:
 		Input.get_action_strength("move_right") - Input.get_action_strength("move_left"),
 		Input.get_action_strength("move_back") - Input.get_action_strength("move_forward")
 	)
-	var crouch_held := Input.is_action_pressed("crouch")
+	var mobile_len := mobile_move_vec.length()
 	var walk_held := Input.is_action_pressed("walk")
-	var fire_held := Input.is_action_pressed("fire") and _mouse_captured
+	if mobile_move_vec.length_squared() > 0.001:
+		input_vec = mobile_move_vec
+		if mobile_len > 0.12 and mobile_len < 0.55:
+			walk_held = true
+
+	var crouch_held := Input.is_action_pressed("crouch") or mobile_crouch_toggled
+	var can_shoot := _mouse_captured or is_mobile_mode
+	var fire_held := (Input.is_action_pressed("fire") and _mouse_captured) or (mobile_fire_held and is_mobile_mode)
 
 	movement.step(
 		delta,
@@ -129,7 +187,7 @@ func _physics_process(delta: float) -> void:
 	head_pivot.rotation.y = yaw_rad
 	pitch_pivot.rotation.x = pitch_rad
 
-	weapon_manager.step(delta, fire_held, _fire_queued and _mouse_captured, _alt_fire_queued and _mouse_captured)
+	weapon_manager.step(delta, fire_held, _fire_queued and can_shoot, _alt_fire_queued and can_shoot)
 	_fire_queued = false
 	_alt_fire_queued = false
 

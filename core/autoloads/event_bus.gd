@@ -10,6 +10,7 @@ signal kill_feed_entry(attacker_name: String, victim_name: String, weapon_name: 
 signal bot_combat_toggled(combat_enabled: bool)
 signal scope_changed(is_scoped: bool)
 signal reset_bots_requested()
+signal mobile_controls_toggled(enabled: bool)
 
 var bots_combat_enabled: bool = false
 
@@ -33,6 +34,7 @@ func ensure_input_actions() -> void:
 	_register_key("slot_4", KEY_4)
 	_register_key("toggle_bots_shoot", KEY_F1)
 	_register_key("respawn_bots", KEY_F2)
+	_register_key("toggle_mobile_controls", KEY_F3)
 	_register_key("toggle_mouse", KEY_ESCAPE)
 
 	_register_mouse_button("fire", MOUSE_BUTTON_LEFT)

@@ -180,6 +180,36 @@ func _run_all() -> void:
 	_assert(target_bot.is_alive(), "Reset F2 revive BOT_Target imediatamente")
 	_pass_msg("Armas, scope, reload e controles F1/F2 validados")
 
+	# 7. Controles mobile multitouch e layout adaptativo do HUD
+	var mobile_ui := arena.get_node_or_null("MobileControls") as MobileControls
+	_assert(mobile_ui != null, "MobileControls presente na arena")
+	player.set_mobile_mode(true)
+	_assert(mobile_ui.visible, "MobileControls visível em modo mobile")
+	_assert(hud.is_mobile_layout, "MatchHUD muda para layout mobile")
+
+	player.global_position = Vector3(0.0, 0.05, 13.0)
+	player.movement.reset_state()
+	player.mobile_move_vec = Vector2(1.0, 0.0)
+	for _i in range(15):
+		await tree.physics_frame
+	var touch_spd := player.movement.get_horizontal_speed()
+	_assert(touch_spd > 2.5, "Joystick virtual move jogador > 2.5 m/s (obtido: %.2f)" % touch_spd)
+	player.mobile_move_vec = Vector2.ZERO
+
+	var yaw_before := player.yaw_rad
+	var pitch_before := player.pitch_rad
+	player.add_look_delta(Vector2(40.0, -10.0))
+	_assert(not is_equal_approx(player.yaw_rad, yaw_before) and not is_equal_approx(player.pitch_rad, pitch_before), "Arraste touch rotaciona câmera (yaw e pitch)")
+
+	player.toggle_mobile_crouch()
+	_assert(player.mobile_crouch_toggled, "Botão CROUCH ativa toggle mobile")
+	await tree.physics_frame
+	_assert(player.movement.is_crouching, "Jogador agacha via toggle mobile")
+
+	player.set_mobile_mode(false)
+	_assert(not mobile_ui.visible and not hud.is_mobile_layout, "Desativar modo mobile restaura layout desktop")
+	_pass_msg("Controles mobile multitouch e layout HUD validados (touch_spd=%.2f m/s)" % touch_spd)
+
 	if _failures > 0:
 		printerr("=== SMOKE TEST FALHOU COM %d ERRO(S) ===" % _failures)
 		tree.quit(1)

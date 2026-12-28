@@ -25,9 +25,14 @@ var _mat_platform: ShaderMaterial
 @onready var bots_root: Node3D = $Bots
 @onready var player: PlayerController = $Player
 @onready var match_hud: MatchHUD = $MatchHUD
+@onready var mobile_controls: MobileControls = $MobileControls
+@onready var sun_light: DirectionalLight3D = $DirectionalLight3D
 
 
 func _ready() -> void:
+	if OS.has_feature("mobile") and sun_light != null:
+		sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+
 	_concrete_data = SurfaceMaterialData.create_concrete()
 	_wood_data = SurfaceMaterialData.create_wood()
 	_metal_data = SurfaceMaterialData.create_metal()
@@ -51,6 +56,8 @@ func _ready() -> void:
 
 	if match_hud != null and player != null:
 		match_hud.bind_arena(player, radar_blocks)
+	if mobile_controls != null and player != null:
+		mobile_controls.bind_player(player)
 
 
 func _build_arena_geometry() -> void:

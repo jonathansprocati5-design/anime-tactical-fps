@@ -1,0 +1,253 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://ui/mobile/mobile_controls.gd" id="1_mob"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_fire"]
+bg_color = Color(0.94, 0.22, 0.34, 0.76)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(1, 0.76, 0.80, 0.92)
+corner_radius_top_left = 56
+corner_radius_top_right = 56
+corner_radius_bottom_right = 56
+corner_radius_bottom_left = 56
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_cyan"]
+bg_color = Color(0.08, 0.14, 0.24, 0.72)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.18, 0.88, 1, 0.88)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_dark"]
+bg_color = Color(0.07, 0.10, 0.18, 0.68)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.72, 0.82, 0.96, 0.65)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_slot"]
+bg_color = Color(0.06, 0.09, 0.16, 0.72)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.24, 0.84, 1, 0.75)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[node name="MobileControls" type="CanvasLayer"]
+layer = 12
+script = ExtResource("1_mob")
+
+[node name="Root" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="JoystickVisual" type="Control" parent="Root"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="FireBtn" type="Button" parent="Root"]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -196.0
+offset_top = -226.0
+offset_right = -78.0
+offset_bottom = -108.0
+grow_horizontal = 0
+grow_vertical = 0
+focus_mode = 0
+mouse_filter = 2
+theme_override_font_size_override/font_size = 20
+theme_override_styles/normal = SubResource("StyleBoxFlat_fire")
+text = "FIRE"
+
+[node name="AltBtn" type="Button" parent="Root"]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -296.0
+offset_top = -270.0
+offset_right = -212.0
+offset_bottom = -202.0
+grow_horizontal = 0
+grow_vertical = 0
+focus_mode = 0
+mouse_filter = 2
+theme_override_font_size_override/font_size = 14
+theme_override_styles/normal = SubResource("StyleBoxFlat_cyan")
+text = "ALT"
+
+[node name="JumpBtn" type="Button" parent="Root"]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -126.0
+offset_top = -318.0
+offset_right = -36.0
+offset_bottom = -252.0
+grow_horizontal = 0
+grow_vertical = 0
+focus_mode = 0
+mouse_filter = 2
+theme_override_font_size_override/font_size = 14
+theme_override_styles/normal = SubResource("StyleBoxFlat_dark")
+text = "JUMP"
+
+[node name="CrouchBtn" type="Button" parent="Root"]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -296.0
+offset_top = -170.0
+offset_right = -212.0
+offset_bottom = -104.0
+grow_horizontal = 0
+grow_vertical = 0
+focus_mode = 0
+mouse_filter = 2
+theme_override_font_size_override/font_size = 13
+theme_override_styles/normal = SubResource("StyleBoxFlat_dark")
+text = "CROUCH"
+
+[node name="ReloadBtn" type="Button" parent="Root"]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -216.0
+offset_top = -318.0
+offset_right = -140.0
+offset_bottom = -252.0
+grow_horizontal = 0
+grow_vertical = 0
+focus_mode = 0
+mouse_filter = 2
+theme_override_font_size_override/font_size = 16
+theme_override_styles/normal = SubResource("StyleBoxFlat_cyan")
+text = "R"
+
+[node name="WeaponStrip" type="HBoxContainer" parent="Root"]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -168.0
+offset_top = -62.0
+offset_right = 168.0
+offset_bottom = -16.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="Slot1Btn" type="Button" parent="Root/WeaponStrip"]
+custom_minimum_size = Vector2(76, 44)
+layout_mode = 2
+focus_mode = 0
+mouse_filter = 2
+theme_override_font_size_override/font_size = 13
+theme_override_styles/normal = SubResource("StyleBoxFlat_slot")
+text = "1 AK"
+
+[node name="Slot2Btn" type="Button" parent="Root/WeaponStrip"]
+custom_minimum_size = Vector2(76, 44)
+layout_mode = 2
+focus_mode = 0
+mouse_filter = 2
+theme_override_font_size_override/font_size = 13
+theme_override_styles/normal = SubResource("StyleBoxFlat_slot")
+text = "2 AWP"
+
+[node name="Slot3Btn" type="Button" parent="Root/WeaponStrip"]
+custom_minimum_size = Vector2(76, 44)
+layout_mode = 2
+focus_mode = 0
+mouse_filter = 2
+theme_override_font_size_override/font_size = 13
+theme_override_styles/normal = SubResource("StyleBoxFlat_slot")
+text = "3 DEAG"
+
+[node name="Slot4Btn" type="Button" parent="Root/WeaponStrip"]
+custom_minimum_size = Vector2(76, 44)
+layout_mode = 2
+focus_mode = 0
+mouse_filter = 2
+theme_override_font_size_override/font_size = 13
+theme_override_styles/normal = SubResource("StyleBoxFlat_slot")
+text = "4 KAT"
+
+[node name="TopUtils" type="HBoxContainer" parent="Root"]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -126.0
+offset_top = 10.0
+offset_right = 126.0
+offset_bottom = 48.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="BotsBtn" type="Button" parent="Root/TopUtils"]
+custom_minimum_size = Vector2(124, 38)
+layout_mode = 2
+focus_mode = 0
+mouse_filter = 2
+theme_override_font_size_override/font_size = 13
+theme_override_styles/normal = SubResource("StyleBoxFlat_dark")
+text = "BOTS: OFF"
+
+[node name="ResetBtn" type="Button" parent="Root/TopUtils"]
+custom_minimum_size = Vector2(96, 38)
+layout_mode = 2
+focus_mode = 0
+mouse_filter = 2
+theme_override_font_size_override/font_size = 13
+theme_override_styles/normal = SubResource("StyleBoxFlat_cyan")
+text = "RESET"

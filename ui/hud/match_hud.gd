@@ -7,6 +7,9 @@ const MAX_KILLFEED_ITEMS := 5
 var _killfeed_timers: Array[Dictionary] = []
 
 @onready var radar: RadarControl = $Root/Radar
+@onready var top_banner: PanelContainer = $Root/TopBanner
+@onready var status_panel: PanelContainer = $Root/StatusPanel
+@onready var weapon_panel: PanelContainer = $Root/WeaponPanel
 @onready var hp_label: Label = $Root/StatusPanel/VBox/HPValue
 @onready var armor_label: Label = $Root/StatusPanel/VBox/ArmorValue
 @onready var speed_label: Label = $Root/StatusPanel/VBox/SpeedValue
@@ -17,6 +20,8 @@ var _killfeed_timers: Array[Dictionary] = []
 @onready var status_banner: Label = $Root/TopBanner/BannerLabel
 @onready var killfeed_box: VBoxContainer = $Root/Killfeed
 
+var is_mobile_layout: bool = false
+
 
 func _ready() -> void:
 	layer = 10
@@ -26,12 +31,60 @@ func _ready() -> void:
 	EventBus.ammo_changed.connect(_on_ammo_changed)
 	EventBus.kill_feed_entry.connect(_on_kill_feed)
 	EventBus.bot_combat_toggled.connect(_on_bot_combat_toggled)
+	EventBus.mobile_controls_toggled.connect(_apply_mobile_layout)
 	_refresh_banner(EventBus.bots_combat_enabled)
 
 
 func bind_arena(player: PlayerController, blocks: Array[Rect2]) -> void:
 	if radar != null:
 		radar.bind(player, blocks)
+	if player != null:
+		_apply_mobile_layout(player.is_mobile_mode)
+
+
+func _apply_mobile_layout(mobile_enabled: bool) -> void:
+	is_mobile_layout = mobile_enabled
+	if top_banner != null:
+		top_banner.visible = not mobile_enabled
+	if status_panel == null or weapon_panel == null:
+		return
+
+	if mobile_enabled:
+		status_panel.anchor_left = 0.5
+		status_panel.anchor_right = 0.5
+		status_panel.anchor_top = 0.0
+		status_panel.anchor_bottom = 0.0
+		status_panel.offset_left = -368.0
+		status_panel.offset_right = -142.0
+		status_panel.offset_top = 54.0
+		status_panel.offset_bottom = 148.0
+
+		weapon_panel.anchor_left = 0.5
+		weapon_panel.anchor_right = 0.5
+		weapon_panel.anchor_top = 0.0
+		weapon_panel.anchor_bottom = 0.0
+		weapon_panel.offset_left = 142.0
+		weapon_panel.offset_right = 368.0
+		weapon_panel.offset_top = 54.0
+		weapon_panel.offset_bottom = 148.0
+	else:
+		status_panel.anchor_left = 0.0
+		status_panel.anchor_right = 0.0
+		status_panel.anchor_top = 1.0
+		status_panel.anchor_bottom = 1.0
+		status_panel.offset_left = 26.0
+		status_panel.offset_right = 258.0
+		status_panel.offset_top = -126.0
+		status_panel.offset_bottom = -20.0
+
+		weapon_panel.anchor_left = 1.0
+		weapon_panel.anchor_right = 1.0
+		weapon_panel.anchor_top = 1.0
+		weapon_panel.anchor_bottom = 1.0
+		weapon_panel.offset_left = -280.0
+		weapon_panel.offset_right = -26.0
+		weapon_panel.offset_top = -114.0
+		weapon_panel.offset_bottom = -20.0
 
 
 func _process(delta: float) -> void:

@@ -14,6 +14,7 @@ config/name="Anime Tactical FPS — Prototype"
 config/description="Protótipo jogável Fase 1: movimentação CS, gunplay hitscan/wallbang, Cel-Shading Anime e bots de teste."
 run/main_scene="res://maps/greybox_test/test_arena.tscn"
 config/features=PackedStringArray("4.4", "Forward Plus")
+config/icon="res://icon.svg"
 
 [autoload]
 
@@ -26,6 +27,13 @@ SoundSynth="*res://core/autoloads/sound_synth.gd"
 window/size/viewport_width=1280
 window/size/viewport_height=720
 window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=6
+
+[input_devices]
+
+pointing/emulate_touch_from_mouse=false
+pointing/emulate_mouse_from_touch=false
 
 [layer_names]
 
@@ -43,7 +51,11 @@ common/physics_interpolation=true
 
 [rendering]
 
+renderer/rendering_method="forward_plus"
+renderer/rendering_method.mobile="mobile"
+textures/vram_compression/import_etc2_astc=true
 anti_aliasing/quality/msaa_3d=2
+anti_aliasing/quality/msaa_3d.mobile=1
 
 [shader_globals]
 

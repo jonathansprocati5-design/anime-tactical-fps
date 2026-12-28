@@ -1,0 +1,67 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    env:
+      GODOT_VERSION: 4.4-stable
+      GODOT_BIN: /tmp/godot4/Godot_v4.4-stable_linux.x86_64
+      TEMPLATE_DIR: ~/.local/share/godot/export_templates/4.4.stable
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Cache Godot 4.4 Android export templates
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/godot/export_templates/4.4.stable
+          key: godot-android-templates-${{ env.GODOT_VERSION }}
+
+      - name: Install Godot 4.4
+        run: |
+          mkdir -p /tmp/godot4
+          curl -fL "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip" -o /tmp/godot4/godot.zip
+          unzip -q -o /tmp/godot4/godot.zip -d /tmp/godot4
+          chmod +x "$GODOT_BIN"
+
+      - name: Run headless smoke test
+        run: |
+          "$GODOT_BIN" --headless --path . --import --quit
+          "$GODOT_BIN" --headless --path . res://tests/smoke_test.tscn
+
+      - name: Build signed Android debug APK
+        run: |
+          chmod +x ./tools/build_android.sh
+          ./tools/build_android.sh --debug
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: anime-tactical-fps-android-debug
+          path: build/android/anime-tactical-fps-debug.apk
+          if-no-files-found: error
+
+      - name: Publish Release on tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: build/android/anime-tactical-fps-debug.apk
