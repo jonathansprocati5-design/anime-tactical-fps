@@ -1,12 +1,15 @@
 class_name WeaponManager
 extends Node
-## Gerencia inventário (1..4), munição, recuo/spray determinístico, scope, tracers e decals.
+## Gerencia inventário (1..4), munição, recuo por mola (SpringRecoil), mira holográfica ADS,
+## scope AWP, tracers multi-segmento (ricochete), estojos RigidBody3D, impulsos físicos e destruição Voronoi.
 
 enum WeaponState { DEPLOY, IDLE, RELOADING }
 
 const MAX_DECALS := 64
+const MAX_SHELL_CASINGS := 24
 const WORLD_MASK := 1
 const BOT_HITBOX_MASK := 16
+const PHYSICS_PROP_MASK := 32
 
 var player_node: CharacterBody3D = null
 var main_camera: Camera3D = null
@@ -18,6 +21,8 @@ var effects_root: Node3D = null
 var current_weapon: WeaponData = null
 var state: WeaponState = WeaponState.IDLE
 var is_scoped: bool = false
+var is_holo_ads: bool = false
+var camera_spring: SpringRecoil = SpringRecoil.new()
 
 var _ammo_mag: Dictionary = {}
 var _ammo_reserve: Dictionary = {}
@@ -28,6 +33,7 @@ var _recoil_offset: Vector2 = Vector2.ZERO
 var _fire_inaccuracy: float = 0.0
 var _current_spread_deg: float = 0.2
 var _decals: Array[MeshInstance3D] = []
+var _shell_casings: Array[RigidBody3D] = []
 var _rng := RandomNumberGenerator.new()
 
 
@@ -44,6 +50,7 @@ func setup(
 	movement = p_movement
 	viewmodel_rig = p_viewmodel_rig
 	_rng.seed = 2026
+	camera_spring.configure(165.0, 17.5, 190.0, 19.0)
 
 	for slot in WeaponRegistry.get_all_slots():
 		var w := WeaponRegistry.get_by_slot(slot)
@@ -62,11 +69,14 @@ func equip_slot(slot: int, instant: bool = false) -> void:
 		return
 
 	set_scoped(false)
+	set_holo_ads(false)
 	current_weapon = w
 	_shots_fired = 0
 	_recoil_offset = Vector2.ZERO
 	_fire_inaccuracy = 0.0
 	_fire_cooldown = 0.0
+	camera_spring.reset()
+
 	if instant:
 		state = WeaponState.IDLE
 		_state_timer = 0.0
@@ -99,6 +109,8 @@ func get_move_speed() -> float:
 		return 5.46
 	if is_scoped:
 		return current_weapon.move_speed_mps * 0.50
+	if is_holo_ads:
+		return current_weapon.move_speed_mps * 0.78
 	return current_weapon.move_speed_mps
 
 
@@ -129,9 +141,24 @@ func set_scoped(enabled: bool) -> void:
 	EventBus.scope_changed.emit(is_scoped)
 
 
+func set_holo_ads(enabled: bool) -> void:
+	var next_val := enabled and current_weapon != null and current_weapon.viewmodel_style == "ak47"
+	if is_holo_ads == next_val:
+		return
+	is_holo_ads = next_val
+	if viewmodel_rig != null:
+		viewmodel_rig.set_ads(is_holo_ads)
+	SoundSynth.play_2d("scope", -16.0, 0.03)
+
+
 func toggle_scope() -> void:
 	if current_weapon != null and current_weapon.can_scope and state == WeaponState.IDLE:
 		set_scoped(not is_scoped)
+
+
+func toggle_holo_ads() -> void:
+	if current_weapon != null and current_weapon.viewmodel_style == "ak47" and state == WeaponState.IDLE:
+		set_holo_ads(not is_holo_ads)
 
 
 func start_reload() -> void:
@@ -144,6 +171,7 @@ func start_reload() -> void:
 	if in_mag >= current_weapon.mag_size or reserve <= 0:
 		return
 	set_scoped(false)
+	set_holo_ads(false)
 	state = WeaponState.RELOADING
 	_state_timer = current_weapon.reload_time
 	if viewmodel_rig != null:
@@ -167,6 +195,7 @@ func step(dt: float, fire_held: bool, fire_just_pressed: bool, alt_just_pressed:
 		return
 
 	_fire_cooldown = maxf(0.0, _fire_cooldown - dt)
+	camera_spring.step(dt)
 
 	if _state_timer > 0.0:
 		_state_timer -= dt
@@ -175,16 +204,19 @@ func step(dt: float, fire_held: bool, fire_just_pressed: bool, alt_just_pressed:
 				_finish_reload()
 			state = WeaponState.IDLE
 
-	# Decaimento de recuo e imprecisão quando não está disparando
 	var recovery := current_weapon.recoil_recovery_rate * dt
 	_recoil_offset = _recoil_offset.lerp(Vector2.ZERO, minf(recovery, 1.0))
 	_fire_inaccuracy = maxf(0.0, _fire_inaccuracy - current_weapon.recoil_recovery_rate * 0.45 * dt)
 	if _recoil_offset.length() < 0.08 and not fire_held:
 		_shots_fired = 0
 
+	# Combina padrão determinístico + oscilador SpringRecoil físico (Req 13) na câmera
 	if recoil_pivot != null:
 		var kick := _recoil_offset * current_weapon.view_kick_ratio
-		recoil_pivot.rotation = Vector3(deg_to_rad(kick.x), deg_to_rad(kick.y), 0.0)
+		var pitch_deg := kick.x + camera_spring.current_rot.x
+		var yaw_deg := kick.y + camera_spring.current_rot.y
+		var roll_deg := camera_spring.current_rot.z
+		recoil_pivot.rotation = Vector3(deg_to_rad(pitch_deg), deg_to_rad(yaw_deg), deg_to_rad(roll_deg))
 
 	_current_spread_deg = _compute_spread_deg()
 	EventBus.player_speed_updated.emit(movement.get_horizontal_speed(), _current_spread_deg, is_accurate())
@@ -194,6 +226,8 @@ func step(dt: float, fire_held: bool, fire_just_pressed: bool, alt_just_pressed:
 			toggle_scope()
 		elif current_weapon.is_melee:
 			try_fire(true)
+		elif current_weapon.viewmodel_style == "ak47":
+			toggle_holo_ads()
 
 	var wants_fire := fire_held if current_weapon.automatic else fire_just_pressed
 	if wants_fire:
@@ -213,8 +247,23 @@ func try_fire(is_heavy_melee: bool = false, deterministic: bool = false) -> Dict
 		EventBus.ammo_changed.emit(get_ammo_in_mag(), get_reserve_ammo(), false)
 
 	_fire_cooldown = 60.0 / maxf(current_weapon.fire_rate_rpm, 1.0)
+	var recoil_scale := 1.8 if current_weapon.weapon_id == 2 else (1.35 if current_weapon.weapon_id == 3 else 1.0)
+
 	if viewmodel_rig != null:
-		viewmodel_rig.trigger_fire(current_weapon.is_melee)
+		viewmodel_rig.trigger_fire(current_weapon.is_melee, recoil_scale)
+
+	if not current_weapon.is_melee:
+		# Impulso físico na mola da câmera (Req 13)
+		var roll_dir := -1.0 if _rng.randf() < 0.5 else 1.0
+		camera_spring.add_impulse(
+			Vector3(24.0 * recoil_scale, _rng.randf_range(-8.0, 8.0) * recoil_scale, roll_dir * 7.5 * recoil_scale),
+			Vector3(0.0, 0.0, 0.0)
+		)
+		# Luz dinâmica de muzzle flash (Req 14)
+		var muzzle_world := main_camera.global_position + (-main_camera.global_transform.basis.z * 0.85) + (main_camera.global_transform.basis.x * 0.18)
+		EventBus.dynamic_flash_requested.emit(muzzle_world, Color(1.0, 0.72, 0.28), 3.6 * recoil_scale, 9.5, 0.065)
+		# Ejeção de estojo de latão RigidBody3D (Req 15)
+		_spawn_shell_casing()
 
 	SoundSynth.play_2d(current_weapon.sound_key, -5.0 if current_weapon.weapon_id != 2 else -3.0, 0.03)
 
@@ -249,7 +298,8 @@ func try_fire(is_heavy_melee: bool = false, deterministic: bool = false) -> Dict
 			current_weapon,
 			exclude,
 			BOT_HITBOX_MASK,
-			WORLD_MASK
+			WORLD_MASK,
+			PHYSICS_PROP_MASK
 		)
 	else:
 		result = BallisticsSolver.resolve_hitscan(
@@ -259,7 +309,9 @@ func try_fire(is_heavy_melee: bool = false, deterministic: bool = false) -> Dict
 			current_weapon,
 			exclude,
 			BOT_HITBOX_MASK,
-			WORLD_MASK
+			WORLD_MASK,
+			140.0,
+			PHYSICS_PROP_MASK
 		)
 
 	_apply_shot_results(result, origin)
@@ -276,7 +328,11 @@ func try_fire(is_heavy_melee: bool = false, deterministic: bool = false) -> Dict
 func _apply_shot_results(result: Dictionary, origin: Vector3) -> void:
 	var bot_hits: Array = result.get("bot_hits", [])
 	var wall_impacts: Array = result.get("wall_impacts", [])
-	var end_point: Vector3 = result.get("end_point", origin)
+	var ricochets: Array = result.get("ricochets", [])
+	var segments: Array = result.get("segments", [])
+	var prop_hits: Array = result.get("prop_hits", [])
+	var destructible_hits: Array = result.get("destructible_hits", [])
+	var fluid_hits: Array = result.get("fluid_hits", [])
 
 	for h in bot_hits:
 		var target: Node = h["target"]
@@ -296,15 +352,61 @@ func _apply_shot_results(result: Dictionary, origin: Vector3) -> void:
 		SoundSynth.play_2d("headshot_dink" if is_hs else "body_hit", -5.0, 0.04)
 		EventBus.hit_confirmed.emit(is_hs, is_kill, is_wb, dmg)
 
+	# Impulso físico real em RigidBody3D atingidos (Req 15)
+	for ph in prop_hits:
+		var rb := ph["body"] as RigidBody3D
+		if rb != null and is_instance_valid(rb):
+			var hit_pos: Vector3 = ph["position"]
+			var dir_v: Vector3 = ph["direction"]
+			var imp: float = float(ph["impulse"])
+			rb.apply_impulse(dir_v * imp + Vector3(0.0, imp * 0.22, 0.0), hit_pos - rb.global_position)
+			if effects_root != null:
+				SoundSynth.play_3d("wall_impact", hit_pos, effects_root, 26.0, -7.0)
+
+	# Dano e destruição procedural Voronoi em coberturas destrutíveis (Reqs 20/21)
+	for dh in destructible_hits:
+		var d_target: Object = dh["target"]
+		if d_target != null and d_target.has_method("apply_bullet_damage"):
+			d_target.apply_bullet_damage(
+				float(dh["damage"]),
+				dh["position"] as Vector3,
+				dh["direction"] as Vector3
+			)
+
+	# Ondas reais na simulação de fluido ao disparar na água (Req 16)
+	for fh in fluid_hits:
+		var fluid_node: Object = fh["fluid"]
+		var f_pos: Vector3 = fh["position"]
+		if fluid_node != null and fluid_node.has_method("add_splash"):
+			fluid_node.add_splash(f_pos, 0.95, 2)
+		if effects_root != null:
+			SoundSynth.play_3d("splash", f_pos, effects_root, 26.0, -6.0)
+
+	# Tracers multi-segmento (destaca segmento de ricochete em ciano elétrico!)
 	if not current_weapon.is_melee:
-		_spawn_tracer(origin + (-main_camera.global_transform.basis.z * 0.45) + Vector3(0.08, -0.06, 0.0), end_point)
+		var muzzle_start := origin + (-main_camera.global_transform.basis.z * 0.45) + Vector3(0.08, -0.06, 0.0)
+		for i in range(segments.size()):
+			var seg: Dictionary = segments[i]
+			var s_from: Vector3 = muzzle_start if i == 0 else (seg["from"] as Vector3)
+			var s_to: Vector3 = seg["to"] as Vector3
+			var is_ric: bool = bool(seg.get("is_ricochet", false))
+			_spawn_tracer(s_from, s_to, is_ric)
+
+	# Feedback audiovisual + luz dinâmica de faísca em cada ricochete (Reqs 14 e 19)
+	for ric in ricochets:
+		var r_pos: Vector3 = ric["position"]
+		var r_nrm: Vector3 = ric["normal"]
+		EventBus.dynamic_flash_requested.emit(r_pos + r_nrm * 0.08, Color(0.42, 0.92, 1.0), 4.2, 7.5, 0.09)
+		_spawn_ricochet_sparks(r_pos, r_nrm)
+		if effects_root != null:
+			SoundSynth.play_3d("ricochet", r_pos, effects_root, 36.0, -4.0)
 
 	for w_imp in wall_impacts:
 		var pos: Vector3 = w_imp["exit"] if w_imp["is_exit"] else w_imp["entry"]
 		var nrm: Vector3 = w_imp["normal"]
 		var col: Color = w_imp["surface_color"]
 		_spawn_impact_decal(pos, nrm, col, w_imp["is_exit"])
-		if not w_imp["is_exit"] and effects_root != null:
+		if not w_imp["is_exit"] and not bool(w_imp.get("is_ricochet", false)) and effects_root != null:
 			SoundSynth.play_3d("wall_impact", pos, effects_root, 24.0, -10.0)
 
 
@@ -314,6 +416,8 @@ func _compute_spread_deg() -> float:
 	var base := current_weapon.crouch_inaccuracy_deg if movement.is_crouching else current_weapon.base_inaccuracy_deg
 	if current_weapon.can_scope and not is_scoped:
 		base += 4.5
+	elif is_holo_ads:
+		base *= 0.65
 	var spread := base + _fire_inaccuracy
 	if not player_node.is_on_floor():
 		spread += current_weapon.air_inaccuracy_deg
@@ -339,25 +443,101 @@ func _finish_reload() -> void:
 	EventBus.ammo_changed.emit(get_ammo_in_mag(), get_reserve_ammo(), false)
 
 
-func _spawn_tracer(from_pos: Vector3, to_pos: Vector3) -> void:
+func _spawn_shell_casing() -> void:
+	var root := _get_effects_root()
+	if root == null or main_camera == null:
+		return
+
+	var rb := RigidBody3D.new()
+	rb.name = "ShellCasing"
+	rb.collision_layer = PHYSICS_PROP_MASK
+	rb.collision_mask = WORLD_MASK
+	rb.mass = 0.04
+	rb.physics_material_override = PhysicsMaterial.new()
+	rb.physics_material_override.bounce = 0.45
+	rb.physics_material_override.friction = 0.6
+
+	var col := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.016, 0.016, 0.045)
+	col.shape = box
+	rb.add_child(col)
+
+	var mi := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(0.014, 0.014, 0.042)
+	mi.mesh = mesh
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.95, 0.78, 0.30)
+	mat.metallic = 0.85
+	mat.roughness = 0.25
+	mi.material_override = mat
+	rb.add_child(mi)
+
+	root.add_child(rb)
+	var b := main_camera.global_transform.basis
+	rb.global_position = main_camera.global_position + b.x * 0.24 - b.y * 0.14 - b.z * 0.38
+	rb.linear_velocity = player_node.velocity + b.x * _rng.randf_range(2.2, 3.4) + b.y * _rng.randf_range(1.4, 2.2) - b.z * _rng.randf_range(0.3, 0.9)
+	rb.angular_velocity = Vector3(_rng.randf_range(-18.0, 18.0), _rng.randf_range(-22.0, 22.0), _rng.randf_range(-18.0, 18.0))
+
+	_shell_casings.append(rb)
+	if _shell_casings.size() > MAX_SHELL_CASINGS:
+		var old: RigidBody3D = _shell_casings.pop_front() as RigidBody3D
+		if is_instance_valid(old):
+			old.queue_free()
+
+
+func _spawn_ricochet_sparks(pos: Vector3, normal: Vector3) -> void:
+	var root := _get_effects_root()
+	if root == null:
+		return
+	var n := normal.normalized()
+	for _i in range(5):
+		var mi := MeshInstance3D.new()
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3(0.025, 0.025, 0.18)
+		mi.mesh = mesh
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = Color(0.75, 0.95, 1.0)
+		mat.emission_enabled = true
+		mat.emission = Color(0.35, 0.88, 1.0)
+		mat.emission_energy_multiplier = 3.5
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mi.material_override = mat
+		root.add_child(mi)
+		mi.global_position = pos + n * 0.05
+		var spark_dir := (n + Vector3(_rng.randf_range(-0.9, 0.9), _rng.randf_range(-0.4, 0.9), _rng.randf_range(-0.9, 0.9))).normalized()
+		var target_pos := mi.global_position + spark_dir * _rng.randf_range(0.6, 1.4)
+		mi.look_at(target_pos, Vector3.UP if absf(spark_dir.y) < 0.95 else Vector3.RIGHT)
+		var tw := mi.create_tween()
+		tw.set_parallel(true)
+		tw.tween_property(mi, "global_position", target_pos, 0.14)
+		tw.tween_property(mat, "albedo_color:a", 0.0, 0.14)
+		tw.chain().tween_callback(mi.queue_free)
+
+
+func _spawn_tracer(from_pos: Vector3, to_pos: Vector3, is_ricochet: bool = false) -> void:
 	var root := _get_effects_root()
 	if root == null:
 		return
 	var dist := from_pos.distance_to(to_pos)
-	if dist < 0.25:
+	if dist < 0.20:
 		return
 
 	var mi := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
-	mesh.size = Vector3(0.022, 0.022, dist)
+	mesh.size = Vector3(0.028 if is_ricochet else 0.022, 0.028 if is_ricochet else 0.022, dist)
 	mi.mesh = mesh
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(1.0, 0.90, 0.45)
+	mat.albedo_color = Color(0.40, 0.95, 1.0) if is_ricochet else Color(1.0, 0.90, 0.45)
 	mat.emission_enabled = true
-	mat.emission = Color(1.0, 0.72, 0.22)
-	mat.emission_energy_multiplier = 2.5
+	mat.emission = Color(0.25, 0.88, 1.0) if is_ricochet else Color(1.0, 0.72, 0.22)
+	mat.emission_energy_multiplier = 3.2 if is_ricochet else 2.5
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mi.material_override = mat
 
@@ -366,7 +546,7 @@ func _spawn_tracer(from_pos: Vector3, to_pos: Vector3) -> void:
 	mi.look_at(to_pos, Vector3.UP if absf((to_pos - from_pos).normalized().y) < 0.98 else Vector3.RIGHT)
 
 	var tween := mi.create_tween()
-	tween.tween_property(mat, "albedo_color:a", 0.0, 0.07)
+	tween.tween_property(mat, "albedo_color:a", 0.0, 0.11 if is_ricochet else 0.07)
 	tween.tween_callback(mi.queue_free)
 
 

@@ -234,6 +234,8 @@ func _on_weapon_switched(weapon_data: WeaponData, _in_mag: int, _reserve: int) -
 			alt_btn.text = "SCOPE"
 		elif weapon_data.is_melee:
 			alt_btn.text = "HEAVY"
+		elif weapon_data.viewmodel_style == "ak47":
+			alt_btn.text = "HOLO"
 		else:
 			alt_btn.text = "ALT"
 

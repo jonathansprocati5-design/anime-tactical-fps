@@ -11,8 +11,11 @@ signal bot_combat_toggled(combat_enabled: bool)
 signal scope_changed(is_scoped: bool)
 signal reset_bots_requested()
 signal mobile_controls_toggled(enabled: bool)
+signal cinematic_fx_toggled(enabled: bool)
+signal dynamic_flash_requested(world_pos: Vector3, color: Color, energy: float, radius: float, duration: float)
 
 var bots_combat_enabled: bool = false
+var cinematic_fx_enabled: bool = true
 
 
 func _ready() -> void:
@@ -35,6 +38,7 @@ func ensure_input_actions() -> void:
 	_register_key("toggle_bots_shoot", KEY_F1)
 	_register_key("respawn_bots", KEY_F2)
 	_register_key("toggle_mobile_controls", KEY_F3)
+	_register_key("toggle_cinematic_fx", KEY_F4)
 	_register_key("toggle_mouse", KEY_ESCAPE)
 
 	_register_mouse_button("fire", MOUSE_BUTTON_LEFT)
@@ -50,6 +54,11 @@ func set_bots_combat_enabled(enabled: bool) -> void:
 
 func toggle_bots_combat() -> void:
 	set_bots_combat_enabled(not bots_combat_enabled)
+
+
+func toggle_cinematic_fx() -> void:
+	cinematic_fx_enabled = not cinematic_fx_enabled
+	cinematic_fx_toggled.emit(cinematic_fx_enabled)
 
 
 func _register_key(action_name: String, keycode: Key) -> void:

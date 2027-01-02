@@ -32,6 +32,7 @@ func _ready() -> void:
 	EventBus.kill_feed_entry.connect(_on_kill_feed)
 	EventBus.bot_combat_toggled.connect(_on_bot_combat_toggled)
 	EventBus.mobile_controls_toggled.connect(_apply_mobile_layout)
+	EventBus.cinematic_fx_toggled.connect(_on_cinematic_fx_toggled)
 	_refresh_banner(EventBus.bots_combat_enabled)
 
 
@@ -172,7 +173,12 @@ func _on_bot_combat_toggled(enabled: bool) -> void:
 	_refresh_banner(enabled)
 
 
+func _on_cinematic_fx_toggled(_enabled: bool) -> void:
+	_refresh_banner(EventBus.bots_combat_enabled)
+
+
 func _refresh_banner(combat_enabled: bool) -> void:
 	var mode_str := "ON" if combat_enabled else "OFF"
-	status_banner.text = "WASD Mover | SHIFT Walk | CTRL Crouch | SPACE Jump | F1 Bots Combate: [%s] | F2 Resetar Bots | ESC Mouse" % mode_str
+	var fx_str := "ON" if EventBus.cinematic_fx_enabled else "OFF"
+	status_banner.text = "WASD Mover | RMB Holo/Scope | F1 Bots:[%s] | F2 Reset | F3 Mobile | F4 Pós-FX:[%s] | ESC Mouse" % [mode_str, fx_str]
 	status_banner.modulate = Color(1.0, 0.38, 0.44) if combat_enabled else Color(0.86, 0.94, 1.0)

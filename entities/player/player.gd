@@ -139,11 +139,17 @@ func _unhandled_input(event: InputEvent) -> void:
 		EventBus.toggle_bots_combat()
 	if event.is_action_pressed("respawn_bots"):
 		EventBus.reset_bots_requested.emit()
+	if event.is_action_pressed("toggle_cinematic_fx"):
+		EventBus.toggle_cinematic_fx()
 
 
 func _process(delta: float) -> void:
 	# Mantém a câmera do SubViewport do viewmodel travada na câmera principal
-	var target_fov := weapon_manager.current_weapon.scoped_fov if (weapon_manager.is_scoped and weapon_manager.current_weapon != null) else base_fov
+	var target_fov := base_fov
+	if weapon_manager.is_scoped and weapon_manager.current_weapon != null:
+		target_fov = weapon_manager.current_weapon.scoped_fov
+	elif weapon_manager.is_holo_ads:
+		target_fov = 56.0
 	main_camera.fov = lerpf(main_camera.fov, target_fov, minf(delta * 18.0, 1.0))
 	viewmodel_camera.global_transform = main_camera.global_transform
 	if viewmodel_rig != null:

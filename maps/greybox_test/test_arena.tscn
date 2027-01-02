@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://maps/greybox_test/test_arena.gd" id="1_arena"]
 [ext_resource type="PackedScene" path="res://entities/player/player.tscn" id="2_player"]
@@ -32,11 +32,19 @@ adjustment_enabled = true
 adjustment_contrast = 1.05
 adjustment_saturation = 1.12
 
+[sub_resource type="CameraAttributesPractical" id="CameraAttributesPractical_autoexp"]
+auto_exposure_enabled = true
+auto_exposure_scale = 0.42
+auto_exposure_speed = 1.6
+auto_exposure_min_sensitivity = 40.0
+auto_exposure_max_sensitivity = 900.0
+
 [node name="TestArena" type="Node3D"]
 script = ExtResource("1_arena")
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment_anime")
+camera_attributes = SubResource("CameraAttributesPractical_autoexp")
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
 transform = Transform3D(0.848048, -0.34202, 0.404688, 0, 0.763796, 0.645458, -0.529919, -0.547379, 0.647736, 0, 22, 0)
